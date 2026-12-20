@@ -62,14 +62,14 @@
   .tag { position:absolute; top:12px; z-index:4; background:rgba(31,42,36,.85); color:#fff; font-size:13px; font-weight:700;
          padding:4px 10px; border-radius:6px; display:none; pointer-events:none; }
   .compare-on .tag { display:block; }
-  #tagL { left:calc(50% - 76px); } #tagR { left:calc(50% + 12px); }
+  #tagL { right:calc(50% + 12px); } #tagR { left:calc(50% + 12px); }
   .maplibregl-compare .compare-swiper-vertical { background-color:var(--ink); }
   .maplibregl-popup-content { font-size:12.5px; line-height:1.55; padding:8px 10px; }
   @media (max-width:640px) {
     .panel { top:auto; bottom:0; left:0; right:0; width:auto; max-height:52%; border-radius:12px 12px 0 0; }
     .panel.closed > :not(.toggle):not(h1) { display:none; }
     .toggle { display:block; position:absolute; right:12px; top:10px; border:1px solid var(--line); background:#fff; border-radius:6px; font:inherit; font-size:12px; padding:3px 8px; }
-    #tagL { left:8px; } #tagR { left:auto; right:56px; }
+    #tagL { left:8px; right:auto; } #tagR { left:auto; right:56px; }
     .maplibregl-compare .compare-swiper-vertical { top:24%; }  /* 下のパネルに隠れないように */
   }
 </style>
@@ -109,16 +109,16 @@
     <div class="chips" id="chips"></div>
 
     <div class="label">背景</div>
-    <div class="seg g2" id="base">
+    <div class="seg" id="base">
       <button data-base="pale" class="on">地図</button>
       <button data-base="relief">地形（陰影）</button>
-      <button data-base="old">空中写真 1974–78</button>
-      <button data-base="now">空中写真 現在</button>
+      <button data-base="photo">空中写真</button>
     </div>
+    <p class="note" style="margin-top:4px">空中写真は年に合わせて切り替わります（1976年 → 1974〜78年の写真、2021年 → 現在の写真）。左右で比べるときも、左右それぞれの年の写真になります。</p>
 
     <div class="label">色の濃さ</div>
     <input type="range" id="opacity" min="0" max="100" value="75" aria-label="色の濃さ">
-    <p class="note">マスをタップすると、その場所の1976年と2021年の区分が出ます。「空中写真 1974–78」に切り替えて色を薄くすると、50年前の景色とマスを重ねて見られます。</p>
+    <p class="note">マスをタップすると、その場所の1976年と2021年の区分が出ます。</p>
   </div>
 
   <!-- 数字タブ -->
@@ -186,7 +186,14 @@ let mode = "2021", base = "pale", opacity = 0.75, focus = null, compare = null;
 // URLで最初の表示を選べる（例：index.html?mode=compare&base=old）発表スライドから使う
 const q = new URLSearchParams(location.search);
 if (["1976", "2021", "compare", "change"].includes(q.get("mode"))) mode = q.get("mode");
-if (q.get("base") in { pale: 1, relief: 1, old: 1, now: 1 }) base = q.get("base");
+if (["pale", "relief", "photo"].includes(q.get("base"))) base = q.get("base");
+
+// 空中写真のときは、その地図が見せている年に合う写真を選ぶ
+function baseFor(map) {
+  if (base !== "photo") return base;
+  if (map === before) return "old";             // 左右比較の左側は1976年
+  return mode === "1976" ? "old" : "now";
+}
 const noPanel = q.get("panel") === "off";
 if (noPanel) document.getElementById("panel").style.display = "none";
 
@@ -234,6 +241,8 @@ after.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-right"
 after.on("move", () => { if (!compare) before.jumpTo({ center: after.getCenter(), zoom: after.getZoom(), bearing: after.getBearing(), pitch: after.getPitch() }); });
 
 function styleMap(map, field, changeOnly) {
+  const shown = baseFor(map);
+  for (const k of Object.keys(BASES)) map.setLayoutProperty(k, "visibility", k === shown ? "visible" : "none");
   if (!map.getLayer("cells")) return;
   map.setPaintProperty("cells", "fill-color", changeOnly
     ? ["case", ["==", ["get", "changed"], 1], colorExpr("lu2021"), "#ffffff"] : colorExpr(field));
@@ -242,7 +251,6 @@ function styleMap(map, field, changeOnly) {
     : changeOnly ? ["case", ["==", ["get", "changed"], 1], opacity, opacity * 0.35] : opacity);
   map.setLayoutProperty("changed-outline", "visibility", changeOnly ? "visible" : "none");
   map.setFilter("focus", ["==", ["get", "change"], focus || ""]);
-  for (const k of Object.keys(BASES)) map.setLayoutProperty(k, "visibility", k === base ? "visible" : "none");
 }
 
 function apply() {
@@ -261,6 +269,9 @@ function apply() {
   styleMap(after, mode === "1976" ? "lu1976" : "lu2021", mode === "change");
   document.querySelectorAll("#mode button").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
   document.querySelectorAll("#base button").forEach(b => b.classList.toggle("on", b.dataset.base === base));
+  const photo = base === "photo";
+  document.getElementById("tagL").textContent = photo ? "← 1976年（写真 1974〜78）" : "← 1976年";
+  document.getElementById("tagR").textContent = photo ? "2021年（写真 現在） →" : "2021年 →";
 }
 
 // 流域全体が入るように表示
@@ -314,7 +325,13 @@ fetch("data/processed/summary.json").then(r => r.json()).then(s => {
 });
 
 document.querySelectorAll("#mode button").forEach(b => b.onclick = () => { mode = b.dataset.mode; apply(); });
-document.querySelectorAll("#base button").forEach(b => b.onclick = () => { base = b.dataset.base; apply(); });
+document.querySelectorAll("#base button").forEach(b => b.onclick = () => {
+  base = b.dataset.base;
+  if (base === "photo" && opacity > 0.5) {        // 写真が見えるように色を薄くする
+    opacity = 0.45; document.getElementById("opacity").value = 45;
+  }
+  apply();
+});
 document.getElementById("opacity").oninput = (e) => { opacity = e.target.value / 100; apply(); };
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));

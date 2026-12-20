@@ -5,8 +5,6 @@ YOKOZE Atlas 2026（MORIGAWA 流域 Maps）ソロハッカソンの作品です�
 
 🗺 **ウェブ地図**：https://furuhashilab.github.io/Hackathon_Dec_Chihanausui/
 
-🎤 **発表スライド（1分）**：https://furuhashilab.github.io/Hackathon_Dec_Chihanausui/presentation.html （← → キーでめくる）
-
 ## わかったこと
 - 流域 59.9km² のうち **923ha（15%）** で土地の使われ方が変わった
 - 建物用地は **約2.6倍**（174→459ha）、田は **−64%**（166→60ha）、畑などは −36%（330→211ha）
@@ -15,9 +13,9 @@ YOKOZE Atlas 2026（MORIGAWA 流域 Maps）ソロハッカソンの作品です�
 ## 地図でできること
 - **見かた**：「1976年」「2021年」「左右で比べる（スワイプ）」「変わった所だけ」を切り替える
 - **数字で見る**：区分ごとの面積の比較、よくあった変わり方トップ8（押すとその場所が地図で光る）、1976年→2021年の面積表
-- **背景**：淡色地図・陰影起伏図・1974〜78年の空中写真・現在の空中写真
+- **背景**：淡色地図・陰影起伏図・空中写真。空中写真は表示している年に合わせて切り替わる（1976年→1974〜78年撮影、2021年→現在）。左右で比べるときは、左が1974〜78年、右が現在の写真になる
 - マスをタップすると、その場所の1976年と2021年の区分が出る
-- URLで最初の表示を選べる（例：`index.html?mode=compare&base=old`、`panel=off` でパネルを隠す）
+- URLで最初の表示を選べる（例：`index.html?mode=compare&base=photo`、`panel=off` でパネルを隠す）
 
 ## データ
 | 使ったデータ | 提供元 | ライセンス |
@@ -32,7 +30,6 @@ YOKOZE Atlas 2026（MORIGAWA 流域 Maps）ソロハッカソンの作品です�
 ## フォルダの中身
 ```
 ├── index.html                 ウェブ地図（MapLibre GL JS ＋ maplibre-gl-compare）
-├── presentation.html          1分発表用のスライド
 ├── data/
 │   ├── raw/                   ダウンロードしたままの元データ（zip）
 │   └── processed/             地図用に変換したデータ
