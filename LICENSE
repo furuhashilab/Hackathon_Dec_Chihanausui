@@ -1,0 +1,9 @@
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+このリポジトリで作成したもの（ウェブ地図、data/processed/ の変換データ、scripts/ のプログラム、文章）は、
+クリエイティブ・コモンズ 表示 4.0 国際 ライセンスで提供します。
+https://creativecommons.org/licenses/by/4.0/legalcode.ja
+
+data/raw/ の元データと、背景に使う地理院タイルは、それぞれの提供元の利用条件に従います。
+- 国土数値情報（土地利用細分メッシュ）国土交通省 https://nlftp.mlit.go.jp/ksj/
+- 地理院タイル 国土地理院 https://maps.gsi.go.jp/development/ichiran.html

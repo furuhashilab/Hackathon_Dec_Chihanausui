@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>横瀬川流域の50年 ― 土地の使われ方はどう変わった？</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+  :root { --ink:#1f2a24; --sub:#5b6660; --bg:#fbfaf6; --line:#dcd8cc; --accent:#d1495b; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif; color:var(--ink); }
+  #map { position:absolute; inset:0; }
+  .panel { position:absolute; top:12px; left:12px; width:330px; max-height:calc(100% - 24px); overflow:auto;
+           background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:14px 16px;
+           box-shadow:0 2px 10px rgba(0,0,0,.12); z-index:2; }
+  h1 { font-size:17px; margin:0 0 2px; line-height:1.35; }
+  .lead { font-size:12.5px; color:var(--sub); margin:0 0 10px; line-height:1.6; }
+  .label { font-size:11px; font-weight:700; color:var(--sub); letter-spacing:.05em; margin:12px 0 5px; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button { flex:1; border:0; background:#fff; padding:8px 4px; font:inherit; font-size:13px; cursor:pointer; color:var(--ink); }
+  .seg button + button { border-left:1px solid var(--line); }
+  .seg button.on { background:var(--ink); color:#fff; font-weight:700; }
+  .legend { font-size:12.5px; margin-top:6px; }
+  .row { display:grid; grid-template-columns:14px 78px 1fr 92px; gap:6px; align-items:center; padding:2px 0; }
+  .sw { width:14px; height:14px; border-radius:3px; border:1px solid rgba(0,0,0,.15); }
+  .bars { position:relative; height:14px; }
+  .bars i { position:absolute; left:0; height:6px; border-radius:2px; }
+  .bars i.a { top:0; background:#b9b4a6; }
+  .bars i.b { top:7px; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; color:var(--sub); font-size:11.5px; }
+  .num b { color:var(--ink); }
+  .key { font-size:11px; color:var(--sub); margin-top:4px; }
+  .key span { display:inline-block; width:14px; height:5px; border-radius:2px; vertical-align:middle; margin:0 3px 0 8px; }
+  .facts { font-size:12.5px; line-height:1.65; background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-top:10px; }
+  .facts b { color:var(--accent); }
+  input[type=range] { width:100%; }
+  .note { font-size:10.5px; color:var(--sub); line-height:1.55; margin-top:10px; }
+  .note a { color:var(--sub); }
+  .toggle { display:none; }
+  .maplibregl-popup-content { font-size:12.5px; line-height:1.5; padding:8px 10px; }
+  @media (max-width:640px) {
+    .panel { top:auto; bottom:0; left:0; right:0; width:auto; max-height:52%; border-radius:12px 12px 0 0; }
+    .panel.closed > :not(.toggle):not(h1) { display:none; }
+    .toggle { display:block; position:absolute; right:12px; top:10px; border:1px solid var(--line); background:#fff; border-radius:6px; font:inherit; font-size:12px; padding:3px 8px; }
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="panel" id="panel">
+  <button class="toggle" id="toggle">たたむ</button>
+  <h1>横瀬川流域の50年<br>土地の使われ方はどう変わった？</h1>
+  <p class="lead">埼玉県横瀬町を流れる横瀬川の流域を100mのマス目に分けて、1976年と2021年の土地利用を比べた地図です。</p>
+
+  <div class="label">表示する年</div>
+  <div class="seg" id="mode">
+    <button data-mode="1976">1976年</button>
+    <button data-mode="2021" class="on">2021年</button>
+    <button data-mode="change">変わった所</button>
+  </div>
+
+  <div class="facts" id="facts">読み込み中…</div>
+
+  <div class="label">区分ごとの面積（流域全体）</div>
+  <div class="legend" id="legend"></div>
+  <div class="key"><span style="background:#b9b4a6"></span>1976年<span style="background:#555"></span>2021年（区分の色）</div>
+
+  <div class="label">背景</div>
+  <div class="seg" id="base">
+    <button data-base="pale" class="on">地図</button>
+    <button data-base="old">空中写真 1974–78</button>
+    <button data-base="now">空中写真 現在</button>
+  </div>
+
+  <div class="label">色の濃さ</div>
+  <input type="range" id="opacity" min="0" max="100" value="75">
+
+  <p class="note">
+    マスをタップすると、そのマスの1976年と2021年の区分が出ます。<br>
+    ※2つの年は調べ方（もとの資料）が違うため、細かな違いには分類の差も含まれます。大きな傾向を見るための地図です。<br>
+    出典：<a href="https://nlftp.mlit.go.jp/ksj/" target="_blank" rel="noopener">国土数値情報（土地利用細分メッシュ）国土交通省</a>を加工して作成／流域境界：<a href="https://github.com/furuhashilab/YOKOZEatlas2026/issues/3" target="_blank" rel="noopener">YOKOZEatlas2026</a>／背景：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>
+  </p>
+</div>
+
+<script>
+const CLASSES = [
+  ["森林",        "#2f6f3e"],
+  ["畑など",      "#e6b84f"],
+  ["田",          "#a8d86e"],
+  ["荒地",        "#c8b08a"],
+  ["建物用地",    "#d1495b"],
+  ["道路・鉄道",  "#4a4a4a"],
+  ["ゴルフ場",    "#7fe0a0"],
+  ["その他の用地","#a682c4"],
+  ["川・湖沼",    "#2b7bb9"],
+  ["不明",        "#cccccc"],
+];
+const colorExpr = (field) => ["match", ["get", field], ...CLASSES.flat(), "#cccccc"];
+
+const GSI = "<a href='https://maps.gsi.go.jp/development/ichiran.html' target='_blank'>地理院タイル</a>";
+const map = new maplibregl.Map({
+  container: "map",
+  center: [139.13, 35.975],
+  zoom: 12,
+  minZoom: 9,
+  maxZoom: 17,
+  style: {
+    version: 8,
+    sources: {
+      pale: { type: "raster", tiles: ["https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 18, attribution: GSI },
+      old:  { type: "raster", tiles: ["https://cyberjapandata.gsi.go.jp/xyz/gazo1/{z}/{x}/{y}.jpg"], tileSize: 256, minzoom: 10, maxzoom: 17, attribution: GSI + "（1974〜1978年撮影）" },
+      now:  { type: "raster", tiles: ["https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg"], tileSize: 256, maxzoom: 18, attribution: GSI + "（全国最新写真）" },
+    },
+    layers: [
+      { id: "pale", type: "raster", source: "pale" },
+      { id: "old",  type: "raster", source: "old", layout: { visibility: "none" } },
+      { id: "now",  type: "raster", source: "now", layout: { visibility: "none" } },
+    ],
+  },
+});
+map.addControl(new maplibregl.NavigationControl(), "top-right");
+map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-right");
+
+let mode = "2021";
+let opacity = 0.75;
+
+function paintFor(m) {
+  if (m === "change") {
+    return {
+      color: ["case", ["==", ["get", "changed"], 1], colorExpr("lu2021"), "#ffffff"],
+      opacity: ["case", ["==", ["get", "changed"], 1], opacity, opacity * 0.35],
+    };
+  }
+  return { color: colorExpr(m === "1976" ? "lu1976" : "lu2021"), opacity: opacity };
+}
+function applyMode() {
+  if (!map.getLayer("cells")) return;
+  const p = paintFor(mode);
+  map.setPaintProperty("cells", "fill-color", p.color);
+  map.setPaintProperty("cells", "fill-opacity", p.opacity);
+  map.setLayoutProperty("changed-outline", "visibility", mode === "change" ? "visible" : "none");
+  document.querySelectorAll("#mode button").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
+}
+
+map.on("load", async () => {
+  map.addSource("cells", { type: "geojson", data: "data/processed/landuse_1976_2021.geojson" });
+  map.addSource("basin", { type: "geojson", data: "data/processed/yokozegawa_basin.geojson" });
+
+  map.addLayer({ id: "cells", type: "fill", source: "cells",
+                 paint: { "fill-color": colorExpr("lu2021"), "fill-opacity": opacity } });
+  map.addLayer({ id: "changed-outline", type: "line", source: "cells",
+                 filter: ["==", ["get", "changed"], 1], layout: { visibility: "none" },
+                 paint: { "line-color": "#1f2a24", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.2, 15, 1] } });
+  map.addLayer({ id: "basin-halo", type: "line", source: "basin", paint: { "line-color": "#fff", "line-width": 5, "line-opacity": 0.8 } });
+  map.addLayer({ id: "basin", type: "line", source: "basin", paint: { "line-color": "#1f2a24", "line-width": 2 } });
+
+  // 流域全体が入るように表示
+  const basin = await (await fetch("data/processed/yokozegawa_basin.geojson")).json();
+  const b = new maplibregl.LngLatBounds();
+  basin.features.forEach(f => f.geometry.coordinates.flat(2).forEach(c => b.extend(c)));
+  const small = window.innerWidth <= 640;
+  map.fitBounds(b, { padding: small ? { top: 20, bottom: window.innerHeight * 0.5, left: 20, right: 20 }
+                                    : { top: 30, bottom: 30, left: 370, right: 60 }, duration: 0 });
+
+  map.on("click", "cells", (e) => {
+    const p = e.features[0].properties;
+    const sw = (c) => `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${(CLASSES.find(x => x[0] === c) || [0, "#ccc"])[1]};margin-right:4px"></span>`;
+    new maplibregl.Popup({ closeButton: false })
+      .setLngLat(e.lngLat)
+      .setHTML(`1976年：${sw(p.lu1976)}${p.lu1976}<br>2021年：${sw(p.lu2021)}${p.lu2021}<br>` +
+               (p.changed == 1 ? "<b style='color:#d1495b'>変わった</b>" : "<span style='color:#888'>変わっていない</span>"))
+      .addTo(map);
+  });
+  map.on("mouseenter", "cells", () => map.getCanvas().style.cursor = "pointer");
+  map.on("mouseleave", "cells", () => map.getCanvas().style.cursor = "");
+  applyMode();
+});
+
+// 集計（凡例と「わかったこと」）
+fetch("data/processed/summary.json").then(r => r.json()).then(s => {
+  const rows = s.by_class.filter(r => r["1976_ha"] + r["2021_ha"] >= 1);
+  const max = Math.max(...rows.map(r => Math.max(r["1976_ha"], r["2021_ha"])));
+  const scale = (v) => Math.max(1, Math.sqrt(v / max) * 100); // 森林が大きすぎるので平方根で縮める
+  document.getElementById("legend").innerHTML = rows.map(r => {
+    const col = (CLASSES.find(c => c[0] === r["区分"]) || [0, "#ccc"])[1];
+    return `<div class="row"><div class="sw" style="background:${col}"></div><div>${r["区分"]}</div>
+      <div class="bars"><i class="a" style="width:${scale(r["1976_ha"])}%"></i><i class="b" style="width:${scale(r["2021_ha"])}%;background:${col}"></i></div>
+      <div class="num">${Math.round(r["1976_ha"])} → <b>${Math.round(r["2021_ha"])}</b> ha</div></div>`;
+  }).join("");
+
+  const get = (k) => s.by_class.find(r => r["区分"] === k) || { "1976_ha": 0, "2021_ha": 0 };
+  const bld = get("建物用地"), rice = get("田"), farm = get("畑など");
+  const ratio = (a, b) => (b / a).toFixed(1);
+  document.getElementById("facts").innerHTML =
+    `流域 ${Math.round(s.total_ha / 100 * 10) / 10} km² のうち、<b>${Math.round(s.changed_ha)} ha（${Math.round(s.changed_ha / s.total_ha * 100)}%）</b>の区分が変わりました。<br>` +
+    `・建物用地は <b>約${ratio(bld["1976_ha"], bld["2021_ha"])}倍</b>（${Math.round(bld["1976_ha"])}→${Math.round(bld["2021_ha"])} ha）<br>` +
+    `・田は <b>約${Math.round(rice["2021_ha"] / rice["1976_ha"] * 100)}%</b> に（${Math.round(rice["1976_ha"])}→${Math.round(rice["2021_ha"])} ha）<br>` +
+    `・畑などは ${Math.round(farm["1976_ha"])}→${Math.round(farm["2021_ha"])} ha`;
+});
+
+document.querySelectorAll("#mode button").forEach(b => b.onclick = () => { mode = b.dataset.mode; applyMode(); });
+document.querySelectorAll("#base button").forEach(b => b.onclick = () => {
+  ["pale", "old", "now"].forEach(id => map.setLayoutProperty(id, "visibility", id === b.dataset.base ? "visible" : "none"));
+  document.querySelectorAll("#base button").forEach(x => x.classList.toggle("on", x === b));
+});
+document.getElementById("opacity").oninput = (e) => { opacity = e.target.value / 100; applyMode(); };
+document.getElementById("toggle").onclick = (e) => {
+  const p = document.getElementById("panel"); p.classList.toggle("closed");
+  e.target.textContent = p.classList.contains("closed") ? "ひらく" : "たたむ";
+};
+</script>
+</body>
+</html>
