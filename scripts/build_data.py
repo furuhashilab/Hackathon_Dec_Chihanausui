@@ -13,6 +13,8 @@
   - landuse_1976_2021.geojson  流域内の100mメッシュ。1976年・2021年の区分と「変化したか」を持つ
   - yokozegawa_basin.geojson   流域の境界
   - landuse_summary.csv        区分ごとの面積（ha）の比較表
+  - landuse_change_matrix.csv  1976年の区分→2021年の区分 の面積（ha）の表
+  - landuse_1976_2021.fgb      上のメッシュと同じ内容の FlatGeobuf（GISソフト向け）
 
 使い方:  python3 scripts/build_data.py
 必要なもの: pip install geopandas pyogrio pyproj shapely
@@ -115,6 +117,8 @@ def main():
     out[["mesh", "lu1976", "lu2021", "changed", "change", "area_ha", "geometry"]].to_file(
         OUT / "landuse_1976_2021.geojson", driver="GeoJSON",
         layer_options={"COORDINATE_PRECISION": 6, "RFC7946": "YES"})
+    out[["mesh", "lu1976", "lu2021", "changed", "change", "area_ha", "geometry"]].to_file(
+        OUT / "landuse_1976_2021.fgb", driver="FlatGeobuf")
     basin.to_file(OUT / "yokozegawa_basin.geojson", driver="GeoJSON",
                   layer_options={"COORDINATE_PRECISION": 6, "RFC7946": "YES"})
 
@@ -131,7 +135,16 @@ def main():
 
     top = (cells[cells.changed == 1].groupby("change")["area_ha"].sum()
            .sort_values(ascending=False).head(10).round(1))
+    # 1976年の区分 → 2021年の区分 の面積（ha）の表（行=1976年、列=2021年）
+    m = cells.pivot_table(index="lu1976", columns="lu2021", values="area_ha",
+                          aggfunc="sum", fill_value=0)
+    classes = [c for c in ORDER if c in set(m.index) | set(m.columns)]
+    m = m.reindex(index=classes, columns=classes, fill_value=0).round(1)
+    m.to_csv(OUT / "landuse_change_matrix.csv", index_label="1976年＼2021年", encoding="utf-8-sig")
+
     summary = {
+        "classes": classes,
+        "matrix": m.values.tolist(),
         "cells": int(len(cells)),
         "total_ha": round(float(total), 1),
         "changed_cells": int(cells.changed.sum()),
