@@ -82,6 +82,13 @@ YEARS = [
     (2021, "L03-b-21_*-tky_GML.zip",   TOKYO,   CODE_2009),
 ]
 MESHES = ["5339", "5439"]
+CELL_DX = 0.00125     # 100mメッシュの東西の幅（度）＝ 4.5秒
+CELL_DY = 1 / 1200    # 100mメッシュの南北の幅（度）＝ 3秒
+
+# 2021年（日本測地系版）は、ほかの年と比べて区分が東西方向にちょうど1マス西にずれている。
+# 2016年と比べると、そのままでは一致率40%、1マス東に動かすと92%になる（どの年と比べても同じ向き）。
+# そこで2021年は、元データのマスを1マス東に動かしてから対応させる。
+SHIFT_CELLS = {2021: (1, 0)}
 ORDER = ["森林", "畑など", "田", "荒地", "建物用地", "道路・鉄道",
          "ゴルフ場", "その他の用地", "川・湖沼", "不明"]
 
@@ -106,10 +113,12 @@ def read_year(pattern, crs, basin):
     return gpd.GeoDataFrame(pd.concat(parts, ignore_index=True), crs=crs)
 
 
-def cell_key(gdf):
-    """日本測地系のマスどうしを結びつける鍵（マスの中心の座標）"""
+def cell_key(gdf, shift=(0, 0)):
+    """日本測地系のマスどうしを結びつける鍵（マスの番号）。shift でマスをずらして対応させる"""
     c = gdf.geometry.centroid
-    return c.x.round(6).astype(str) + "," + c.y.round(6).astype(str)
+    i = (c.x / CELL_DX).apply(lambda v: int(v // 1)) + shift[0]
+    j = (c.y / CELL_DY).apply(lambda v: int(v // 1)) + shift[1]
+    return i.astype(str) + "," + j.astype(str)
 
 
 def main():
@@ -135,7 +144,7 @@ def main():
             print(f"  {year}: 5339・5439 がそろっていないので飛ばします")
             continue
         if crs == TOKYO:
-            g["key"] = cell_key(g)
+            g["key"] = cell_key(g, SHIFT_CELLS.get(year, (0, 0)))
             lu = grid[["key"]].merge(g[["key", "code"]].drop_duplicates("key"), on="key", how="left")["code"]
         else:
             hit = gpd.sjoin(centers_jgd, g[["code", "geometry"]], how="left", predicate="within")
