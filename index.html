@@ -65,6 +65,10 @@
   .yearbig { position:absolute; top:10px; left:50%; transform:translateX(-50%); z-index:4; pointer-events:none;
              font-size:44px; font-weight:800; color:var(--ink); text-shadow:0 0 6px #fff, 0 0 12px #fff; letter-spacing:.02em; }
   .compare-on .yearbig, .hide-year .yearbig { display:none; }
+  .photonote { position:absolute; right:10px; bottom:72px; z-index:4; pointer-events:none; display:none;
+               background:rgba(255,255,255,.88); color:var(--sub); font-size:11px; padding:2px 7px; border-radius:4px; }
+  .photo-on .photonote { display:block; }
+  .compare-on .photonote { display:none; }
   .timeline { background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 10px 6px; margin-top:8px; }
   .tl-row { display:flex; align-items:center; gap:8px; }
   .play { width:34px; height:34px; border-radius:50%; border:0; background:var(--ink); color:#fff; font-size:14px; cursor:pointer; flex:none; }
@@ -96,6 +100,7 @@
   <div class="tag" id="tagL">← 1976年</div>
   <div class="tag" id="tagR">2021年 →</div>
   <div class="yearbig" id="yearbig">2021</div>
+  <div class="photonote" id="photonote"></div>
 </div>
 
 <div class="panel" id="panel">
@@ -235,6 +240,7 @@ function makeMap(id, field) {
   }
   const map = new maplibregl.Map({
     container: id, center: [139.13, 35.975], zoom: 12, minZoom: 9, maxZoom: 17,
+    attributionControl: id === "before" ? false : { compact: false },  // 出典表示は右側の地図にだけ出す
     style: { version: 8, sources, layers },
   });
   map.field = field;
@@ -301,7 +307,10 @@ function apply() {
   styleMap(after, mode === "year" ? "lu" + yearNow() : "lu2021", mode === "change");
   if (mode !== "year") stop();
   wrap.classList.toggle("hide-year", mode !== "year");
-  document.getElementById("yearbig").textContent = yearNow() + (base === "photo" ? (yearNow() <= 1980 ? "  写真1974〜78" : "  写真 現在") : "");
+  document.getElementById("yearbig").textContent = yearNow();
+  wrap.classList.toggle("photo-on", base === "photo");
+  document.getElementById("photonote").textContent =
+    "背景写真は" + (baseFor(after) === "old" ? "1974〜78年撮影" : "現在");
   document.getElementById("timeline").style.opacity = mode === "year" ? 1 : 0.45;
   document.getElementById("yearSlider").value = yi;
   document.querySelectorAll("#ticks span").forEach((t, k) => t.classList.toggle("on", k === yi));
