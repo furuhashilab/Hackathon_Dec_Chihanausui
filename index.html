@@ -62,10 +62,25 @@
   .tag { position:absolute; top:12px; z-index:4; background:rgba(31,42,36,.85); color:#fff; font-size:13px; font-weight:700;
          padding:4px 10px; border-radius:6px; display:none; pointer-events:none; }
   .compare-on .tag { display:block; }
+  .yearbig { position:absolute; top:10px; left:50%; transform:translateX(-50%); z-index:4; pointer-events:none;
+             font-size:44px; font-weight:800; color:var(--ink); text-shadow:0 0 6px #fff, 0 0 12px #fff; letter-spacing:.02em; }
+  .compare-on .yearbig, .hide-year .yearbig { display:none; }
+  .timeline { background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 10px 6px; margin-top:8px; }
+  .tl-row { display:flex; align-items:center; gap:8px; }
+  .play { width:34px; height:34px; border-radius:50%; border:0; background:var(--ink); color:#fff; font-size:14px; cursor:pointer; flex:none; }
+  .tl-row input { flex:1; }
+  .ticks { display:flex; justify-content:space-between; font-size:10px; color:var(--sub); margin:0 0 0 42px; font-variant-numeric:tabular-nums; }
+  .ticks span { cursor:pointer; } .ticks span.on { color:var(--ink); font-weight:700; }
+  #chart { width:100%; height:120px; display:block; margin-top:6px; }
+  .chartkey { display:flex; flex-wrap:wrap; gap:2px 10px; font-size:11.5px; margin-top:2px; }
+  .chartkey b { font-variant-numeric:tabular-nums; }
+  .hist { display:flex; gap:2px; margin-top:4px; } .hist span { flex:1; height:10px; border-radius:2px; }
+  .histlab { display:flex; justify-content:space-between; font-size:9.5px; color:#888; }
   #tagL { right:calc(50% + 12px); } #tagR { left:calc(50% + 12px); }
   .maplibregl-compare .compare-swiper-vertical { background-color:var(--ink); }
   .maplibregl-popup-content { font-size:12.5px; line-height:1.55; padding:8px 10px; }
   @media (max-width:640px) {
+    .yearbig { font-size:30px; }
     .panel { top:auto; bottom:0; left:0; right:0; width:auto; max-height:52%; border-radius:12px 12px 0 0; }
     .panel.closed > :not(.toggle):not(h1) { display:none; }
     .toggle { display:block; position:absolute; right:12px; top:10px; border:1px solid var(--line); background:#fff; border-radius:6px; font:inherit; font-size:12px; padding:3px 8px; }
@@ -80,6 +95,7 @@
   <div id="after" class="map"></div>
   <div class="tag" id="tagL">← 1976年</div>
   <div class="tag" id="tagR">2021年 →</div>
+  <div class="yearbig" id="yearbig">2021</div>
 </div>
 
 <div class="panel" id="panel">
@@ -96,11 +112,20 @@
   <!-- 地図タブ -->
   <div class="tab on" id="t-map">
     <div class="label">見かた</div>
-    <div class="seg g2" id="mode">
-      <button data-mode="1976">1976年</button>
-      <button data-mode="2021" class="on">2021年</button>
+    <div class="seg" id="mode">
+      <button data-mode="year" class="on">年ごと</button>
       <button data-mode="compare">左右で比べる</button>
       <button data-mode="change">変わった所だけ</button>
+    </div>
+
+    <div class="timeline" id="timeline">
+      <div class="tl-row">
+        <button class="play" id="play" aria-label="再生">▶</button>
+        <input type="range" id="yearSlider" min="0" max="0" value="0" step="1" aria-label="年を選ぶ">
+      </div>
+      <div class="ticks" id="ticks"></div>
+      <svg id="chart" aria-label="区分ごとの面積の移り変わり"></svg>
+      <div class="chartkey" id="chartkey"></div>
     </div>
 
     <div class="facts" id="facts">読み込み中…</div>
@@ -114,7 +139,7 @@
       <button data-base="relief">地形（陰影）</button>
       <button data-base="photo">空中写真</button>
     </div>
-    <p class="note" style="margin-top:4px">空中写真は年に合わせて切り替わります（1976年 → 1974〜78年の写真、2021年 → 現在の写真）。左右で比べるときも、左右それぞれの年の写真になります。</p>
+    <p class="note" style="margin-top:4px">空中写真は年に合わせて切り替わります（1976年 → 1974〜78年撮影の写真、それより後の年 → 現在の写真）。左右で比べるときは、左が1974〜78年、右が現在の写真です。</p>
 
     <div class="label">色の濃さ</div>
     <input type="range" id="opacity" min="0" max="100" value="75" aria-label="色の濃さ">
@@ -139,15 +164,15 @@
   <div class="tab" id="t-about">
     <p class="note" style="font-size:12px">
       <b>使ったデータ</b><br>
-      ・<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b.html" target="_blank" rel="noopener">国土数値情報 土地利用細分メッシュ</a>（国土交通省）1976年・2021年、100mメッシュ<br>
+      ・<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-L03-b.html" target="_blank" rel="noopener">国土数値情報 土地利用細分メッシュ</a>（国土交通省）1976〜2021年、100mメッシュ<br>
       ・横瀬川流域境界（<a href="https://github.com/furuhashilab/YOKOZEatlas2026/issues/3" target="_blank" rel="noopener">YOKOZEatlas2026 Issue #3</a>）<br>
       ・背景：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>（淡色地図、陰影起伏図、空中写真1974〜78年、全国最新写真）<br><br>
       <b>作り方</b><br>
-      2つの年のメッシュを同じ日本測地系のまま重ね、流域の中にあるマスだけを取り出して区分をそろえました。変換の手順は<a href="https://github.com/furuhashilab/Hackathon_Dec_Chihanausui" target="_blank" rel="noopener">GitHubのリポジトリ</a>にあります。<br><br>
+      2021年の日本測地系のマス目を基準にして、流域の中にあるマスだけを取り出し、各年の区分を共通の区分にそろえました。2009・2014・2016年は世界測地系のデータしか手に入らなかったため、基準のマスの中心が入るマスの区分を使っています（境目では隣のマスの区分になることがあります）。変換の手順は<a href="https://github.com/furuhashilab/Hackathon_Dec_Chihanausui" target="_blank" rel="noopener">GitHubのリポジトリ</a>にあります。<br><br>
       <b>ダウンロード</b><br>
       <a href="data/processed/landuse_1976_2021.geojson">GeoJSON</a> ／ <a href="data/processed/landuse_1976_2021.fgb">FlatGeobuf</a> ／ <a href="data/processed/landuse_summary.csv">面積の表（CSV）</a><br><br>
       <b>注意</b><br>
-      2つの年は、もとになった資料や調べ方が違います。細かな違いには分類の差も含まれるため、大きな傾向を見るための地図です。1976年の「畑・果樹園・その他の樹木畑」は「畑など」に、「建物用地A・B」は「建物用地」にまとめています。<br><br>
+      年によって、もとになった資料や調べ方、区分の分け方が違います。細かな違いには分類の差も含まれるため、大きな傾向を見るための地図です。1976年の「畑・果樹園・その他の樹木畑」は「畑など」に、「建物用地A・B」は「建物用地」にまとめています。<br><br>
       出典：「国土数値情報（土地利用細分メッシュ）」（国土交通省）を加工して作成<br>
       この地図と変換データのライセンス：<a href="https://creativecommons.org/licenses/by/4.0/deed.ja" target="_blank" rel="noopener">CC BY 4.0</a><br>
       YOKOZE Atlas 2026 ／ MORIGAWA 流域 Maps
@@ -182,17 +207,22 @@ const BASES = {
 const DATA = "data/processed/landuse_1976_2021.geojson";
 const BASIN = "data/processed/yokozegawa_basin.geojson";
 
-let mode = "2021", base = "pale", opacity = 0.75, focus = null, compare = null;
+let mode = "year", base = "pale", opacity = 0.75, focus = null, compare = null;
+let YEARS = [1976, 2021], yi = 1, timer = null, SUMMARY = null;
+const yearNow = () => YEARS[yi];
 // URLで最初の表示を選べる（例：index.html?mode=compare&base=old）発表スライドから使う
 const q = new URLSearchParams(location.search);
-if (["1976", "2021", "compare", "change"].includes(q.get("mode"))) mode = q.get("mode");
+const qmode = q.get("mode");
+if (["compare", "change", "year"].includes(qmode)) mode = qmode;
+const qyear = Number(q.get("year") || (/^\d{4}$/.test(qmode || "") ? qmode : 0));
 if (["pale", "relief", "photo"].includes(q.get("base"))) base = q.get("base");
 
 // 空中写真のときは、その地図が見せている年に合う写真を選ぶ
 function baseFor(map) {
   if (base !== "photo") return base;
   if (map === before) return "old";             // 左右比較の左側は1976年
-  return mode === "1976" ? "old" : "now";
+  if (mode === "year") return yearNow() <= 1980 ? "old" : "now";
+  return "now";
 }
 const noPanel = q.get("panel") === "off";
 if (noPanel) document.getElementById("panel").style.display = "none";
@@ -220,8 +250,10 @@ function makeMap(id, field) {
     map.addLayer({ id: "basin", type: "line", source: "basin", paint: { "line-color": "#1f2a24", "line-width": 2 } });
     map.on("click", "cells", (e) => {
       const p = e.features[0].properties;
+      const hist = YEARS.map(y => `<span title="${y}年：${p["lu" + y]}" style="background:${colorOf(p["lu" + y])}"></span>`).join("");
       new maplibregl.Popup({ closeButton: false }).setLngLat(e.lngLat).setHTML(
         `1976年：${sw(p.lu1976)} ${p.lu1976}<br>2021年：${sw(p.lu2021)} ${p.lu2021}<br>` +
+        `<div class="hist">${hist}</div><div class="histlab"><span>${YEARS[0]}</span><span>${YEARS[YEARS.length - 1]}</span></div>` +
         (p.changed == 1 ? "<b style='color:#d1495b'>変わった</b>" : "<span style='color:#888'>変わっていない</span>") +
         `<br><span style="color:#888;font-size:11px">メッシュ ${p.mesh}・約${Number(p.area_ha).toFixed(2)} ha</span>`).addTo(map);
     });
@@ -266,7 +298,14 @@ function apply() {
     document.getElementById("before").style.clip = "";
   }
   styleMap(before, "lu1976", false);
-  styleMap(after, mode === "1976" ? "lu1976" : "lu2021", mode === "change");
+  styleMap(after, mode === "year" ? "lu" + yearNow() : "lu2021", mode === "change");
+  if (mode !== "year") stop();
+  wrap.classList.toggle("hide-year", mode !== "year");
+  document.getElementById("yearbig").textContent = yearNow() + (base === "photo" ? (yearNow() <= 1980 ? "  写真1974〜78" : "  写真 現在") : "");
+  document.getElementById("timeline").style.opacity = mode === "year" ? 1 : 0.45;
+  document.getElementById("yearSlider").value = yi;
+  document.querySelectorAll("#ticks span").forEach((t, k) => t.classList.toggle("on", k === yi));
+  drawChart();
   document.querySelectorAll("#mode button").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
   document.querySelectorAll("#base button").forEach(b => b.classList.toggle("on", b.dataset.base === base));
   const photo = base === "photo";
@@ -286,6 +325,13 @@ fetch(BASIN).then(r => r.json()).then(g => {
 
 // 集計（説明・凡例・表）
 fetch("data/processed/summary.json").then(r => r.json()).then(s => {
+  SUMMARY = s;
+  YEARS = s.years;
+  yi = YEARS.includes(qyear) ? YEARS.indexOf(qyear) : YEARS.length - 1;
+  const sl = document.getElementById("yearSlider"); sl.max = YEARS.length - 1;
+  document.getElementById("ticks").innerHTML = YEARS.map((y, k) => `<span data-i="${k}">${String(y).slice(2) === "76" || k === YEARS.length - 1 ? y : "'" + String(y).slice(2)}</span>`).join("");
+  document.querySelectorAll("#ticks span").forEach(t => t.onclick = () => { mode = "year"; yi = +t.dataset.i; apply(); });
+  apply();
   const get = (k) => s.by_class.find(r => r["区分"] === k) || { "1976_ha": 0, "2021_ha": 0 };
   const bld = get("建物用地"), rice = get("田"), farm = get("畑など");
   document.getElementById("facts").innerHTML =
@@ -313,7 +359,7 @@ fetch("data/processed/summary.json").then(r => r.json()).then(s => {
   flows.querySelectorAll(".flow").forEach(el => el.onclick = () => {
     focus = focus === el.dataset.change ? null : el.dataset.change;
     flows.querySelectorAll(".flow").forEach(x => x.classList.toggle("on", x.dataset.change === focus));
-    if (focus && mode === "1976") mode = "2021";
+    if (focus && mode === "year") yi = YEARS.length - 1;  // 変わり方は2021年の色で見せる
     apply();
   });
 
@@ -325,6 +371,56 @@ fetch("data/processed/summary.json").then(r => r.json()).then(s => {
 });
 
 document.querySelectorAll("#mode button").forEach(b => b.onclick = () => { mode = b.dataset.mode; apply(); });
+document.getElementById("yearSlider").oninput = (e) => { stop(); mode = "year"; yi = +e.target.value; apply(); };
+document.getElementById("play").onclick = () => timer ? stop() : play();
+
+// 再生：1つの年を1.2秒ずつ見せる。最後まで行ったら止まる（最後の年で押すと最初から）
+function play() {
+  mode = "year";
+  if (yi >= YEARS.length - 1) yi = 0;
+  apply();
+  document.getElementById("play").textContent = "❚❚";
+  timer = setInterval(() => {
+    if (yi >= YEARS.length - 1) return stop();
+    yi += 1; apply();
+  }, 1200);
+}
+function stop() {
+  if (timer) clearInterval(timer);
+  timer = null;
+  document.getElementById("play").textContent = "▶";
+}
+
+// 小さな折れ線グラフ：変化の大きい区分の面積（ha）の移り変わり
+const CHART_CLASSES = ["建物用地", "畑など", "荒地", "田"];
+function drawChart() {
+  if (!SUMMARY) return;
+  const svg = document.getElementById("chart");
+  const W = svg.clientWidth || 300, H = 120, L = 30, R = 8, T = 8, B = 16;
+  const ys = SUMMARY.years, x0 = ys[0], x1 = ys[ys.length - 1];
+  const vmax = Math.max(...CHART_CLASSES.flatMap(c => SUMMARY.timeseries[c] || [0]));
+  const top = Math.ceil(vmax / 100) * 100;
+  const X = (y) => L + (y - x0) / (x1 - x0) * (W - L - R);
+  const Y = (v) => T + (1 - v / top) * (H - T - B);
+  let g = "";
+  for (let v = 0; v <= top; v += top / 2)
+    g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e6e2d8"/><text x="${L - 4}" y="${Y(v) + 3}" font-size="9" text-anchor="end" fill="#888">${v}</text>`;
+  [[x0, "start"], [2000, "middle"], [x1, "end"]].forEach(([y, an]) => g += `<text x="${X(y)}" y="${H - 3}" font-size="9" text-anchor="${an}" fill="#888">${y}</text>`);
+  g += `<text x="${L}" y="${T - 1}" font-size="9" fill="#888">ha</text>`;
+  if (mode === "year") g += `<line x1="${X(yearNow())}" x2="${X(yearNow())}" y1="${T}" y2="${H - B}" stroke="#1f2a24" stroke-dasharray="3 2"/>`;
+  for (const c of CHART_CLASSES) {
+    const v = SUMMARY.timeseries[c]; if (!v) continue;
+    const pts = ys.map((y, k) => `${X(y).toFixed(1)},${Y(v[k]).toFixed(1)}`).join(" ");
+    g += `<polyline points="${pts}" fill="none" stroke="${colorOf(c)}" stroke-width="2.2" stroke-linejoin="round"/>`;
+    g += ys.map((y, k) => `<circle cx="${X(y)}" cy="${Y(v[k])}" r="${k === yi && mode === "year" ? 4 : 2}" fill="${colorOf(c)}"/>`).join("");
+  }
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+  const k = mode === "year" ? yi : ys.length - 1;
+  document.getElementById("chartkey").innerHTML = CHART_CLASSES.filter(c => SUMMARY.timeseries[c]).map(c =>
+    `<span>${sw(c)} ${c} <b>${Math.round(SUMMARY.timeseries[c][k])}</b></span>`).join("") + `<span style="color:#888">ha（${ys[k]}年）</span>`;
+}
+window.addEventListener("resize", drawChart);
 document.querySelectorAll("#base button").forEach(b => b.onclick = () => {
   base = b.dataset.base;
   if (base === "photo" && opacity > 0.5) {        // 写真が見えるように色を薄くする
