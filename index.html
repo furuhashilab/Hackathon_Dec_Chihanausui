@@ -174,6 +174,11 @@
       ・背景：<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル</a>（淡色地図、陰影起伏図、空中写真1974〜78年、全国最新写真）<br><br>
       <b>作り方</b><br>
       すべての年を日本測地系のデータでそろえ、マス目をぴったり重ねました。流域の中にあるマスだけを取り出し、各年の区分を共通の区分にそろえています。2021年の元データはほかの年と比べて1マス（約100m）西にずれていたので、1マス東に動かして合わせています。変換の手順は<a href="https://github.com/furuhashilab/Hackathon_Dec_Chihanausui" target="_blank" rel="noopener">GitHubのリポジトリ</a>にあります。<br><br>
+      <b>使った技術</b><br>
+      ・地図の表示：<a href="https://maplibre.org/maplibre-gl-js/docs/" target="_blank" rel="noopener">MapLibre GL JS</a> 4.7.1<br>
+      ・左右で比べる機能：<a href="https://github.com/maplibre/maplibre-gl-compare" target="_blank" rel="noopener">maplibre-gl-compare</a> 0.5.0<br>
+      ・データの変換：Python（GeoPandas）<br>
+      ・公開：GitHub Pages<br><br>
       <b>ダウンロード</b><br>
       <a href="data/processed/landuse_1976_2021.geojson">GeoJSON</a> ／ <a href="data/processed/landuse_1976_2021.fgb">FlatGeobuf</a> ／ <a href="data/processed/landuse_summary.csv">面積の表（CSV）</a><br><br>
       <b>注意</b><br>
@@ -240,7 +245,8 @@ function makeMap(id, field) {
   }
   const map = new maplibregl.Map({
     container: id, center: [139.13, 35.975], zoom: 12, minZoom: 9, maxZoom: 17,
-    attributionControl: id === "before" ? false : { compact: false },  // 出典表示は右側の地図にだけ出す
+    attributionControl: id === "before" ? false
+      : { compact: false, customAttribution: '<a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre</a>' },  // 出典表示は右側の地図にだけ出す
     style: { version: 8, sources, layers },
   });
   map.field = field;
